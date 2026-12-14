@@ -39,6 +39,8 @@ jobs:
           path: base
 
       - name: Snapshot (base)
+        id: base_snapshot
+        continue-on-error: true
         run: cd base && forge snapshot --snap /tmp/gas-base.txt
 
       - name: Build diff comment
@@ -48,7 +50,10 @@ jobs:
             echo "report<<EOF"
             echo "## ⛽ Gas diff vs \`${{ github.base_ref }}\`"
             echo ""
-            if diff -u /tmp/gas-base.txt /tmp/gas-head.txt > /tmp/gas.diff; then
+            if [ "${{ steps.base_snapshot.outcome }}" != "success" ]; then
+              echo "**Comparison unavailable:** the base branch could not produce a gas snapshot."
+              echo "The PR head snapshot succeeded, but no baseline delta can be calculated."
+            elif diff -u /tmp/gas-base.txt /tmp/gas-head.txt > /tmp/gas.diff; then
               echo "**No gas changes detected.**"
             else
               changed=$(grep -E "^[+-][^+-]" /tmp/gas.diff | grep -c "gas:" || true)
